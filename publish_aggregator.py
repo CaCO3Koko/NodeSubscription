@@ -12,6 +12,8 @@ import urllib.request
 import yaml
 
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+READBACK_ATTEMPTS = 24
+READBACK_INTERVAL_SECONDS = 5
 
 
 def opener(proxy):
@@ -87,29 +89,43 @@ def main():
     print('PATCH sent: %d proxies, %d chars -> %s' % (n, len(content), a.sub))
 
     greq = urllib.request.Request(uri, headers={'User-Agent': UA, 'Accept': 'application/json'})
-    try:
-        back = json.load(fetch(op, greq))
-        remote = (back.get('data') or {}).get('content') or ''
-        rdoc = yaml.safe_load(remote)
-        rn = len(rdoc.get('proxies') or []) if isinstance(rdoc, dict) else -1
-    except urllib.error.HTTPError as e:
-        print('FAILED: readback http', e.code)
-        return 2
-    except Exception as e:
-        print('FAILED: readback', type(e).__name__)
-        return 2
-    if not remote:
-        print('FAILED: remote content empty after patch')
-        return 2
-    print('remote now: %d proxies, %d chars' % (rn, len(remote)))
-    if rn != n:
-        print('FAILED: VERIFY FAILED proxy count %d != %d' % (rn, n))
-        return 2
-    norm = lambda s: json.dumps(yaml.safe_load(s), sort_keys=True, ensure_ascii=False)
-    print('content exact match:', remote.strip() == content.strip(), '| yaml-equivalent:', norm(remote) == norm(content))
-    if norm(remote) != norm(content):
+    expected = json.dumps(yaml.safe_load(content), sort_keys=True, ensure_ascii=False)
+    matched = False
+    for attempt in range(1, READBACK_ATTEMPTS + 1):
+        remote, rn, remote_norm = '', -1, None
+        try:
+            back = json.load(fetch(op, greq))
+            remote = (back.get('data') or {}).get('content') or ''
+            rdoc = yaml.safe_load(remote)
+            if isinstance(rdoc, dict):
+                rn = len(rdoc.get('proxies') or [])
+                remote_norm = json.dumps(rdoc, sort_keys=True, ensure_ascii=False)
+            if remote_norm == expected:
+                matched = True
+                break
+            reason = 'remote has %d proxies' % rn
+        except urllib.error.HTTPError as e:
+            print('FAILED: readback http', e.code)
+            return 2
+        except Exception as e:
+            reason = type(e).__name__
+        if attempt < READBACK_ATTEMPTS:
+            print('  readback pending %d/%d: %s; retrying in %ds' % (attempt, READBACK_ATTEMPTS, reason, READBACK_INTERVAL_SECONDS))
+            time.sleep(READBACK_INTERVAL_SECONDS)
+    if not matched:
+        if not remote:
+            print('FAILED: remote content empty after patch')
+            return 2
+        print('remote now: %d proxies, %d chars' % (rn, len(remote)))
+        if rn != n:
+            print('FAILED: VERIFY FAILED proxy count %d != %d' % (rn, n))
+            return 2
+        norm = lambda s: json.dumps(yaml.safe_load(s), sort_keys=True, ensure_ascii=False)
+        print('content exact match:', remote.strip() == content.strip(), '| yaml-equivalent:', norm(remote) == expected)
         print('FAILED: VERIFY FAILED content differs')
         return 2
+    print('remote now: %d proxies, %d chars (readback %d/%d)' % (rn, len(remote), attempt, READBACK_ATTEMPTS))
+    print('content exact match:', remote.strip() == content.strip(), '| yaml-equivalent:', True)
     print('PATCHED sub:', a.sub, '| sha256(local):', hashlib.sha256(content.encode('utf-8')).hexdigest())
     print('publish OK ->', a.sub)
     return 0

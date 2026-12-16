@@ -45,7 +45,7 @@ on:
 2. 安装 [requirements.lock.txt](requirements.lock.txt) 中固定的 Python 依赖，不使用浮动升级。
 3. 运行 [fetch_upstream.py](scripts/fetch_upstream.py)，按 [upstream.lock.json](upstream.lock.json) 从官方 GitHub 地址下载固定版本的 aggregator、subs-check 和 mihomo，并核对归档及可执行文件的 SHA-256。大二进制不提交到仓库。
 4. 运行 `python run.py --once --max-candidates 10000`。采集上限 300 秒、检测上限 900 秒，单节点 5 秒，并发 80；只有 `state=ready` 且至少一个通过节点才进入发布。
-5. 定时运行或手动 `publish` 才执行发布：把 `verified.yaml` 整份 PATCH 到 `api/sub/Aggregator`，随后 GET 回读验证数量与 YAML 等价。没有凭据、0 节点、PATCH 失败或回读不一致均返回非零并标红。
+5. 定时运行或手动 `publish` 才执行发布：把 `verified.yaml` 整份 PATCH 到 `api/sub/Aggregator`，随后在有界重试窗口内 GET 回读，直到延迟可见的更新与本地节点数量、规范化 YAML 一致。窗口耗尽仍不一致，或没有凭据、0 节点、PATCH 失败，均返回非零并标红。
 6. Job Summary 只记录状态、各阶段数量、耗时、错误码和输出 SHA-256。**不上传节点 YAML、候选、私有日志或 artifact。** runner 是临时的，结束后本地文件不保留，结果只存在于 Sub-Store。
 
 工作流权限仅 `contents: read`，不提交、不建 PR、不发 Release。Secret 只注入发布步骤，不传给采集器和测活器。若采集/测活失败，发布步骤被跳过，远端上一版不会被覆盖。

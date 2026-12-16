@@ -77,6 +77,53 @@ class PublishConfigTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("no proxies", out)
 
+    def test_readback_retries_stale_copy_until_update_is_visible(self):
+        token = "fake-capability-must-not-appear"
+        content = "proxies:\n  - name: fresh\n    type: http\n    server: 127.0.0.1\n    port: 1\n"
+        stale = "proxies:\n  - name: stale\n    type: http\n    server: 127.0.0.1\n    port: 1\n"
+        class Opener:
+            reads = 0
+            def open(self, req, timeout):
+                if req.get_method() == "PATCH":
+                    return Response(json.dumps({"status": "success"}).encode())
+                self.reads += 1
+                return Response(json.dumps({"data": {"content": stale if self.reads < 3 else content}}).encode())
+        backend = "https://example.invalid/" + token
+        with tempfile.TemporaryDirectory() as td:
+            verified = Path(td) / "verified.yaml"
+            verified.write_text(content, encoding="utf-8")
+            op = Opener()
+            with mock.patch.object(pub, "opener", return_value=op), mock.patch.object(pub.time, "sleep") as sleep:
+                code, out = self.run_main(["--backend", backend, "--verified", str(verified)])
+        self.assertEqual(code, 0)
+        self.assertIn("publish OK -> Aggregator", out)
+        self.assertEqual(op.reads, 3)
+        self.assertEqual(sleep.call_count, 2)
+        self.assertNotIn(token, out)
+
+    def test_readback_eventual_consistency_wait_is_bounded(self):
+        token = "fake-capability-must-not-appear"
+        stale = "proxies:\n  - name: stale\n    type: http\n    server: 127.0.0.1\n    port: 1\n"
+        class Opener:
+            reads = 0
+            def open(self, req, timeout):
+                if req.get_method() == "PATCH":
+                    return Response(json.dumps({"status": "success"}).encode())
+                self.reads += 1
+                return Response(json.dumps({"data": {"content": stale}}).encode())
+        backend = "https://example.invalid/" + token
+        with tempfile.TemporaryDirectory() as td:
+            verified = Path(td) / "verified.yaml"
+            verified.write_text(stale.replace("stale", "fresh"), encoding="utf-8")
+            op = Opener()
+            with mock.patch.object(pub, "opener", return_value=op), mock.patch.object(pub, "READBACK_ATTEMPTS", 3), mock.patch.object(pub.time, "sleep") as sleep:
+                code, out = self.run_main(["--backend", backend, "--verified", str(verified)])
+        self.assertEqual(code, 2)
+        self.assertIn("FAILED: VERIFY FAILED content differs", out)
+        self.assertEqual(op.reads, 3)
+        self.assertEqual(sleep.call_count, 2)
+        self.assertNotIn(token, out)
+
 
 if __name__ == "__main__":
     unittest.main()
