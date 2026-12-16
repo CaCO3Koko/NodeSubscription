@@ -1,0 +1,202 @@
+{
+  "sites": [
+    {
+      "name": "public-nomorewalls",
+      "enable": true,
+      "subscribe": "https://raw.githubusercontent.com/peasoft/NoMoreWalls/master/list.txt",
+      "push_to": [
+        "candidate"
+      ]
+    },
+    {
+      "name": "public-eternity",
+      "enable": true,
+      "subscribe": "https://raw.githubusercontent.com/mahdibland/ShadowsocksAggregator/master/Eternity.yml",
+      "push_to": [
+        "candidate"
+      ]
+    },
+    {
+      "name": "public-barry-far",
+      "enable": true,
+      "subscribe": "https://raw.githubusercontent.com/barry-far/V2ray-Config/main/All_Configs_Sub.txt",
+      "push_to": [
+        "candidate"
+      ]
+    },
+    {
+      "name": "public-openproxylist",
+      "enable": true,
+      "subscribe": "https://raw.githubusercontent.com/roosterkid/openproxylist/main/V2RAY_RAW.txt",
+      "push_to": [
+        "candidate"
+      ]
+    },
+    {
+      "name": "public-ermaozi",
+      "enable": true,
+      "subscribe": "https://raw.githubusercontent.com/ermaozi/get_subscribe/main/subscribe/clash.yml",
+      "push_to": [
+        "candidate"
+      ]
+    },
+    {
+      "name": "public-freefq",
+      "enable": true,
+      "subscribe": "https://raw.githubusercontent.com/freefq/free/master/v2",
+      "push_to": [
+        "candidate"
+      ]
+    },
+    {
+      "name": "public-tgparse",
+      "enable": true,
+      "subscribe": "https://raw.githubusercontent.com/Surfboardv2ray/TGParse/main/splitted/mixed",
+      "push_to": [
+        "candidate"
+      ]
+    },
+    {
+      "name": "public-leon406",
+      "enable": true,
+      "subscribe": "https://raw.githubusercontent.com/Leon406/SubCrawler/master/sub/share/v2",
+      "push_to": [
+        "candidate"
+      ]
+    },
+    {
+      "name": "public-aliilapro",
+      "enable": true,
+      "subscribe": "https://raw.githubusercontent.com/ALIILAPRO/v2rayNG-Config/main/sub.txt",
+      "push_to": [
+        "candidate"
+      ]
+    },
+    {
+      "name": "issue91-ripaojiedian",
+      "enable": true,
+      "subscribe": "https://raw.githubusercontent.com/ripaojiedian/freenode/main/clash",
+      "push_to": [
+        "candidate"
+      ]
+    },
+    {
+      "name": "issue91-nomorewalls",
+      "enable": true,
+      "subscribe": "https://raw.githubusercontent.com/peasoft/NoMoreWalls/master/list.meta.yml",
+      "push_to": [
+        "candidate"
+      ]
+    },
+    {
+      "name": "issue91-chengaopan",
+      "enable": true,
+      "subscribe": "https://raw.githubusercontent.com/chengaopan/AutoMergePublicNodes/master/list.yml",
+      "push_to": [
+        "candidate"
+      ]
+    },
+    {
+      "name": "issue91-go4sharing",
+      "enable": true,
+      "subscribe": "https://raw.githubusercontent.com/go4sharing/sub/main/sub.yaml",
+      "push_to": [
+        "candidate"
+      ]
+    },
+    {
+      "name": "issue91-anaer",
+      "enable": true,
+      "subscribe": "https://raw.githubusercontent.com/anaer/Sub/main/clash.yaml",
+      "push_to": [
+        "candidate"
+      ]
+    },
+    {
+      "name": "issue91-ruk1ng001",
+      "enable": true,
+      "subscribe": "https://raw.githubusercontent.com/Ruk1ng001/freeSub/main/clash.yaml",
+      "push_to": [
+        "candidate"
+      ]
+    }
+  ],
+  "crawl": {
+    "enable": false,
+    "exclude": "",
+    "max_fails": 5,
+    "include_nodes": false,
+    "persist": {},
+    "task": {
+      "rename": "",
+      "include": "",
+      "exclude": "",
+      "push_to": [
+        "candidate"
+      ]
+    },
+    "telegram": {
+      "enable": false,
+      "pages": 1,
+      "exclude": "",
+      "channels": {}
+    },
+    "google": {
+      "enable": false,
+      "exclude": "",
+      "limit": 10,
+      "days": 3,
+      "exclude_sites": [],
+      "push_to": []
+    },
+    "yandex": {
+      "enable": false,
+      "exclude": "",
+      "days": 3,
+      "pages": 1,
+      "exclude_sites": [],
+      "push_to": []
+    },
+    "github": {
+      "enable": false,
+      "pages": 2,
+      "push_to": [],
+      "exclude": "",
+      "exclude_repos": []
+    },
+    "twitter": {
+      "enable": false,
+      "users": {}
+    },
+    "repositories": [],
+    "pages": [],
+    "scripts": []
+  },
+  "groups": {
+    "candidate": {
+      "emoji": false,
+      "list_only": true,
+      "targets": {
+        "clash": "candidate-clash"
+      },
+      "regularize": {
+        "enable": false,
+        "locate": false,
+        "residential": false,
+        "digits": 2
+      }
+    }
+  },
+  "storage": {
+    "engine": "local",
+    "items": {
+      "candidate-clash": {
+        "folder_id": "",
+        "file_id": "candidate.yaml"
+      }
+    }
+  },
+  "update": {
+    "enable": false
+  }
+}

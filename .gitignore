@@ -1,0 +1,18 @@
+runtime/
+work/
+config.local.json
+config.local.yaml
+*.log
+__pycache__/
+*.py[cod]
+
+.venv/
+upstream/
+*.private.log
+NodeSubscription TO DO list.csv
+output/
+
+# Local-only notes and backups (never publish credentials or internal paths)
+DSH 定时任务交接.md
+*.bak
+*.bak-*

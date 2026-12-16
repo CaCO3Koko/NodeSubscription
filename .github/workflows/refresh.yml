@@ -1,0 +1,87 @@
+name: Refresh NodeSubscription
+
+on:
+  schedule:
+    - cron: '30 20 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Publish verified nodes to the configured subscription, or run an unpushed dry-run.
+        required: true
+        default: dry-run
+        type: choice
+        options:
+          - dry-run
+          - publish
+
+permissions:
+  contents: read
+
+concurrency:
+  group: node-subscription-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      PYTHONUTF8: '1'
+      PYTHONIOENCODING: 'utf-8'
+      PYTHONDONTWRITEBYTECODE: '1'
+      NODE_SUBSCRIPTION_PROXY: ''
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python 3.12 x64
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Install pinned dependencies
+        run: python -m pip install --disable-pip-version-check --no-input -r requirements.lock.txt
+      - name: Fetch and verify pinned upstream artifacts
+        run: python scripts/fetch_upstream.py
+      - name: Collect and test nodes
+        shell: pwsh
+        run: |
+          python run.py --once --max-candidates 10000
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Publish verified nodes
+        if: success() && (github.event_name == 'schedule' || inputs.mode == 'publish')
+        shell: pwsh
+        env:
+          NODE_SUBSCRIPTION_BACKEND_URL: ${{ secrets.NODE_SUBSCRIPTION_BACKEND_URL }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:NODE_SUBSCRIPTION_BACKEND_URL)) {
+            Write-Output 'FAILED: repository secret NODE_SUBSCRIPTION_BACKEND_URL is not configured'
+            exit 1
+          }
+          python publish_aggregator.py --sub Aggregator
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Write run summary
+        if: always()
+        shell: pwsh
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          $latest = Join-Path $env:GITHUB_WORKSPACE 'output/latest.json'
+          if (-not (Test-Path -LiteralPath $latest)) { exit 0 }
+          $r = Get-Content -LiteralPath $latest -Raw -Encoding utf8 | ConvertFrom-Json
+          $lines = @(
+            '## NodeSubscription',
+            '',
+            "- Event: $($env:EVENT_NAME)",
+            "- State: $($r.state)",
+            "- Stage: $($r.stage)",
+            "- Candidate count: $($r.candidate_count)",
+            "- Public count: $($r.public_count)",
+            "- Tested count: $($r.tested_count)",
+            "- Passed count: $($r.passed_count)",
+            "- Seconds: $($r.seconds)",
+            "- Output SHA-256: $($r.sha256)",
+            "- Error: $($r.error)"
+          )
+          $lines | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8

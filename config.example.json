@@ -1,0 +1,27 @@
+{
+  "aggregator": {
+    "source_dir": "upstream/aggregator/source",
+    "config": "config/aggregator.json",
+    "timeout_seconds": 300,
+    "threads": 4,
+    "special_protocols": true
+  },
+  "subs_check": {
+    "executable": "upstream/subs-check/subs-check.exe",
+    "config": "config/subs-check.yaml",
+    "timeout_seconds": 900,
+    "listen_port": 0
+  },
+  "feed": {
+    "host": "127.0.0.1",
+    "port": 43127
+  },
+  "paths": {
+    "runtime": "runtime",
+    "candidate": "runtime/candidate",
+    "final": "runtime/final",
+    "exports": "output"
+  },
+  "max_candidates": 10000,
+  "interval_seconds": 3600
+}

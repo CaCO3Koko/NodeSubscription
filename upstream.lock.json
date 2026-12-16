@@ -1,0 +1,32 @@
+{
+  "aggregator": {
+    "repository": "wzdnzd/aggregator",
+    "commit": "64717a296a5ed8538f897d4a08091c4ee8ae2c97",
+    "archive": "upstream/aggregator-64717a2.zip",
+    "sha256": "42089BB2116B55518C6DA25438E04075E8812F74E37892F65593667B5B66B4BB",
+    "url": "https://codeload.github.com/wzdnzd/aggregator/zip/64717a296a5ed8538f897d4a08091c4ee8ae2c97",
+    "windows_architecture": "amd64"
+  },
+  "subs_check": {
+    "repository": "beck-8/subs-check",
+    "version": "v1.6.6",
+    "asset": "subs-check_Windows_x86_64.zip",
+    "archive": "upstream/subs-check_Windows_x86_64.zip",
+    "sha256": "9D69D9192F0530704F4A93205C2DBA8DA3315EA71624758A423EB09C474A2AF5",
+    "url": "https://github.com/beck-8/subs-check/releases/download/v1.6.6/subs-check_Windows_x86_64.zip"
+  },
+  "mihomo_probe": {
+    "repository": "MetaCubeX/mihomo",
+    "version": "v1.19.34",
+    "asset": "mihomo-windows-amd64-v1.19.34.zip",
+    "archive": "upstream/mihomo-windows-amd64-v1.19.34.zip",
+    "archive_sha256": "f6b855de8722781caea62686f0301f89625fc558d48c1103ffdd98dad7f7f488",
+    "url": "https://github.com/MetaCubeX/mihomo/releases/download/v1.19.34/mihomo-windows-amd64-v1.19.34.zip",
+    "sha256": "3252ed9449c0e904fd07452b18366b90da77e14a5696e567de11d7839d6cf4b6",
+    "reported_version": "v1.19.34",
+    "path": "upstream/mihomo-probe/mihomo.exe",
+    "provenance": "official_github_release",
+    "official_release_verified": true,
+    "purpose": "collector -v version probe only; independent project copy"
+  }
+}
