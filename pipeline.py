@@ -26,7 +26,9 @@ MAX_PAYLOAD = 16 * 1024 * 1024
 
 
 class RoundError(Exception):
-    pass
+    def __init__(self, code: str, *, details: dict | None = None):
+        super().__init__(code)
+        self.details = details
 
 
 class _ConverterLoader(yaml.SafeLoader):
@@ -34,6 +36,37 @@ class _ConverterLoader(yaml.SafeLoader):
 
 
 _ConverterLoader.add_constructor("str", yaml.SafeLoader.construct_yaml_str)
+
+
+def _valid_node(node: object) -> bool:
+    return (isinstance(node, dict) and bool(node.get("name")) and bool(node.get("server"))
+            and bool(node.get("type")) and isinstance(node.get("port"), int)
+            and 0 < node["port"] <= 65535)
+
+
+def _invalid_node_details(proxies: list) -> dict:
+    """Describe structural failures without copying proxy fields into public logs."""
+    failures: dict[str, int] = {}
+    examples: list[dict] = []
+    for index, node in enumerate(proxies):
+        if _valid_node(node):
+            continue
+        if not isinstance(node, dict):
+            protocol, reasons = type(node).__name__, ["not_mapping"]
+        else:
+            raw_type = node.get("type")
+            protocol = raw_type if isinstance(raw_type, str) and re.fullmatch(r"[a-z0-9][a-z0-9_.-]{0,23}", raw_type) else f"<{type(raw_type).__name__}>"
+            reasons = [f"missing_{field}" for field in ("name", "server", "type") if not node.get(field)]
+            port = node.get("port")
+            if not isinstance(port, int):
+                reasons.append(f"port_type:{type(port).__name__}")
+            elif not 0 < port <= 65535:
+                reasons.append("port_out_of_range")
+        signature = protocol + ":" + ",".join(reasons)
+        failures[signature] = failures.get(signature, 0) + 1
+        if len(examples) < 16:
+            examples.append({"index": index, "protocol": protocol, "reasons": reasons})
+    return {"invalid_count": sum(failures.values()), "failures": failures, "examples": examples}
 
 
 def load_proxies(path: Path) -> list[dict]:
@@ -48,10 +81,8 @@ def load_proxies(path: Path) -> list[dict]:
     proxies = document.get("proxies") if isinstance(document, dict) else None
     if not isinstance(proxies, list) or not proxies:
         raise RoundError("no_nodes")
-    if any(not isinstance(node, dict) or not node.get("name") or not node.get("server")
-           or not node.get("type") or not isinstance(node.get("port"), int)
-           or not 0 < node["port"] <= 65535 for node in proxies):
-        raise RoundError("invalid_nodes")
+    if any(not _valid_node(node) for node in proxies):
+        raise RoundError("invalid_nodes", details=_invalid_node_details(proxies))
     return proxies
 
 
@@ -357,6 +388,7 @@ class Pipeline:
             self.record_result(run, exported, result)
         except (Exception, KeyboardInterrupt) as exc:
             code = str(exc) if isinstance(exc, RoundError) else ("cancelled" if isinstance(exc, KeyboardInterrupt) else type(exc).__name__)
+            details = exc.details if isinstance(exc, RoundError) else None
             # A late record/publication failure must not leave a success-named
             # file in this round. Never touch historical directories or candidates.
             cleanup: dict = {}
@@ -368,6 +400,8 @@ class Pipeline:
             files.pop("verified_file", None)
             result = {"state": "failed", "stage": stage, "run_id": run_id,
                       **counts, **files, **cleanup, "error": code, "seconds": round(time.monotonic() - started, 2)}
+            if details:
+                result["error_details"] = details
             self.record_result(run, exported, result)
             if isinstance(exc, KeyboardInterrupt):
                 raise

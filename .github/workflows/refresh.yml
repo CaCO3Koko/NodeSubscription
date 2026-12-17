@@ -70,6 +70,7 @@ jobs:
           $latest = Join-Path $env:GITHUB_WORKSPACE 'output/latest.json'
           if (-not (Test-Path -LiteralPath $latest)) { exit 0 }
           $r = Get-Content -LiteralPath $latest -Raw -Encoding utf8 | ConvertFrom-Json
+          $details = if ($null -ne $r.error_details) { $r.error_details | ConvertTo-Json -Compress -Depth 6 } else { '' }
           $lines = @(
             '## NodeSubscription',
             '',
@@ -82,6 +83,7 @@ jobs:
             "- Passed count: $($r.passed_count)",
             "- Seconds: $($r.seconds)",
             "- Output SHA-256: $($r.sha256)",
-            "- Error: $($r.error)"
+            "- Error: $($r.error)",
+            "- Error details: $details"
           )
           $lines | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8

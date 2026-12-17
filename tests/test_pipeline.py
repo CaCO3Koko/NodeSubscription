@@ -68,6 +68,37 @@ class ConverterYamlTests(unittest.TestCase):
                     load_proxies(path)
                 execute.assert_not_called()
 
+    def test_invalid_node_diagnostics_report_structure_without_values(self):
+        from pipeline import RoundError, load_proxies
+        nodes = [
+            NODE,
+            {"name": "private-label", "type": "wireguard", "server": "private.example", "port": "51820", "secret-key": "do-not-log"},
+            {"name": "private-label", "type": "hysteria2", "server": "private.example", "port": 70000},
+            {"name": "private-label", "type": "socks5", "port": 443},
+            {"name": "private-label", "type": "bad type with secret", "port": 443},
+            "do-not-log",
+        ]
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "checked.yaml"
+            path.write_text(yaml.safe_dump({"proxies": nodes}), encoding="utf8")
+            with self.assertRaises(RoundError) as caught:
+                load_proxies(path)
+        error = caught.exception
+        self.assertEqual(str(error), "invalid_nodes")
+        details = error.details
+        self.assertEqual(details["invalid_count"], 5)
+        self.assertEqual(details["failures"], {
+            "wireguard:port_type:str": 1,
+            "hysteria2:port_out_of_range": 1,
+            "socks5:missing_server": 1,
+            "<str>:missing_server": 1,
+            "str:not_mapping": 1,
+        })
+        self.assertEqual(details["examples"][0], {"index": 1, "protocol": "wireguard", "reasons": ["port_type:str"]})
+        rendered = json.dumps(details)
+        for private_value in ("private-label", "private.example", "do-not-log", "secret-key", "51820"):
+            self.assertNotIn(private_value, rendered)
+
 
 class PublicEndpointTests(unittest.TestCase):
     def test_duplicate_endpoints_share_dns_only_within_one_filter_stage(self):
