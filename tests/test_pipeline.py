@@ -99,6 +99,36 @@ class ConverterYamlTests(unittest.TestCase):
         for private_value in ("private-label", "private.example", "do-not-log", "secret-key", "51820"):
             self.assertNotIn(private_value, rendered)
 
+    def test_missing_or_blank_names_get_deterministic_unique_labels(self):
+        from pipeline import load_proxies
+        nodes = [
+            {"name": "unnamed-vmess-2", "type": "ss", "server": "198.51.100.1", "port": 443},
+            {"type": "vmess", "server": "198.51.100.2", "port": 443, "uuid": "fixture-id", "cipher": "auto"},
+            {"name": " \t", "type": "vmess", "server": "198.51.100.3", "port": 8443},
+        ]
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "checked.yaml"
+            path.write_text(yaml.safe_dump({"proxies": nodes}), encoding="utf8")
+            loaded = load_proxies(path)
+        self.assertEqual([node["name"] for node in loaded], [
+            "unnamed-vmess-2", "unnamed-vmess-2-2", "unnamed-vmess-3",
+        ])
+        self.assertEqual(loaded[1]["uuid"], "fixture-id")
+        self.assertEqual(loaded[2]["port"], 8443)
+        self.assertEqual(len({node["name"] for node in loaded}), len(loaded))
+
+    def test_missing_name_does_not_hide_structural_failure(self):
+        from pipeline import RoundError, load_proxies
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "checked.yaml"
+            path.write_text(yaml.safe_dump({"proxies": [
+                {"type": "vmess", "server": "198.51.100.2", "port": "443"},
+            ]}), encoding="utf8")
+            with self.assertRaises(RoundError) as caught:
+                load_proxies(path)
+        self.assertEqual(str(caught.exception), "invalid_nodes")
+        self.assertEqual(caught.exception.details["failures"], {"vmess:missing_name,port_type:str": 1})
+
 
 class PublicEndpointTests(unittest.TestCase):
     def test_duplicate_endpoints_share_dns_only_within_one_filter_stage(self):
@@ -226,6 +256,25 @@ time.sleep(20)
                 self.assertEqual(report["state"], "failed")
                 self.assertEqual(report["error"], "no_public_nodes")
                 check.assert_not_called()
+
+    def test_round_publishes_unnamed_checked_proxy_with_generated_label(self):
+        from unittest.mock import patch
+        from pipeline import load_proxies
+        unnamed = {"type": "vmess", "server": "1.1.1.1", "port": 443,
+                   "uuid": "fixture-id", "cipher": "auto", "alterId": 0}
+        with tempfile.TemporaryDirectory() as temp:
+            instance = self.setup_pipeline(Path(temp))
+            checked = Path(temp) / "checked-without-name.yaml"
+            checked.write_text(yaml.safe_dump({"proxies": [unnamed]}), encoding="utf8")
+            with instance, patch.object(instance, "collect", return_value=[NODE]), \
+                    patch.object(instance, "check", side_effect=lambda _run: load_proxies(checked)):
+                report = instance.run_round()
+            self.assertEqual(report["state"], "ready", report)
+            self.assertEqual(report["passed_count"], 1)
+            published = yaml.safe_load(instance.store.payload_path.read_bytes())
+            self.assertEqual(published["proxies"][0]["name"], "unnamed-vmess-1")
+            self.assertEqual(published["proxies"][0]["uuid"], "fixture-id")
+            self.assertEqual(published["proxy-groups"][0]["proxies"], ["unnamed-vmess-1"])
 
     def test_checker_output_is_revalidated_before_publication(self):
         from unittest.mock import patch

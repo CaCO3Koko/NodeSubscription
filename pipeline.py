@@ -38,10 +38,28 @@ class _ConverterLoader(yaml.SafeLoader):
 _ConverterLoader.add_constructor("str", yaml.SafeLoader.construct_yaml_str)
 
 
+_SAFE_PROTOCOL = re.compile(r"[a-z0-9][a-z0-9_.-]{0,23}")
+
+
 def _valid_node(node: object) -> bool:
     return (isinstance(node, dict) and bool(node.get("name")) and bool(node.get("server"))
             and bool(node.get("type")) and isinstance(node.get("port"), int)
             and 0 < node["port"] <= 65535)
+
+
+def _missing_or_blank_name(node: dict) -> bool:
+    name = node.get("name")
+    return name is None or (isinstance(name, str) and not name.strip())
+
+
+def _generated_proxy_name(node: dict, index: int, used: set[str]) -> str:
+    raw_type = node.get("type")
+    protocol = raw_type if isinstance(raw_type, str) and _SAFE_PROTOCOL.fullmatch(raw_type) else "node"
+    stem = f"unnamed-{protocol}-{index + 1}"
+    name, suffix = stem, 2
+    while name in used:
+        name, suffix = f"{stem}-{suffix}", suffix + 1
+    return name
 
 
 def _invalid_node_details(proxies: list) -> dict:
@@ -55,7 +73,7 @@ def _invalid_node_details(proxies: list) -> dict:
             protocol, reasons = type(node).__name__, ["not_mapping"]
         else:
             raw_type = node.get("type")
-            protocol = raw_type if isinstance(raw_type, str) and re.fullmatch(r"[a-z0-9][a-z0-9_.-]{0,23}", raw_type) else f"<{type(raw_type).__name__}>"
+            protocol = raw_type if isinstance(raw_type, str) and _SAFE_PROTOCOL.fullmatch(raw_type) else f"<{type(raw_type).__name__}>"
             reasons = [f"missing_{field}" for field in ("name", "server", "type") if not node.get(field)]
             port = node.get("port")
             if not isinstance(port, int):
@@ -81,6 +99,21 @@ def load_proxies(path: Path) -> list[dict]:
     proxies = document.get("proxies") if isinstance(document, dict) else None
     if not isinstance(proxies, list) or not proxies:
         raise RoundError("no_nodes")
+    # The checker can retain an otherwise usable proxy whose optional display
+    # label is absent or blank. Supply a deterministic, collision-free label;
+    # do not mask bad endpoints or other structural damage.
+    used_names = {node.get("name") for node in proxies
+                  if isinstance(node, dict) and isinstance(node.get("name"), str)}
+    normalized: list = []
+    for index, node in enumerate(proxies):
+        if isinstance(node, dict) and _missing_or_blank_name(node):
+            named = dict(node)
+            named["name"] = _generated_proxy_name(node, index, used_names)
+            if _valid_node(named):
+                used_names.add(named["name"])
+                node = named
+        normalized.append(node)
+    proxies = normalized
     if any(not _valid_node(node) for node in proxies):
         raise RoundError("invalid_nodes", details=_invalid_node_details(proxies))
     return proxies
